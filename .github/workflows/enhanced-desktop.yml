@@ -1,0 +1,97 @@
+name: RHI Enhanced Windows desktop
+
+on:
+  push:
+    branches: [enhanced/desktop-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: enhanced-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.405"
+
+      - name: Run Enhanced tests
+        run: dotnet test RHI.Enhanced.Tests/RHI.Enhanced.Tests.csproj -c Release --verbosity minimal
+
+      - name: Publish desktop app
+        shell: pwsh
+        run: ./tools/build-enhanced.ps1 -Target Desktop
+
+      - name: Package portable desktop
+        id: package
+        shell: pwsh
+        run: |
+          $desktop = Join-Path $PWD 'artifacts/enhanced/desktop-win-x64'
+          foreach ($file in @('RHI.exe', 'RHI.Cli.exe', 'RHI.DropHelper.exe', 'coreclr.dll', 'resources.pri', 'portable.mode')) {
+              if (-not (Test-Path (Join-Path $desktop $file) -PathType Leaf)) {
+                  throw "The desktop publish is missing $file."
+              }
+          }
+          $licenses = New-Item -ItemType Directory -Force (Join-Path $desktop 'licenses')
+          $dotnet = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
+          $dotnetDir = Split-Path -Parent $dotnet
+          foreach ($name in @('LICENSE.txt', 'ThirdPartyNotices.txt')) {
+              $notice = Join-Path $dotnetDir $name
+              if (Test-Path $notice -PathType Leaf) {
+                  Copy-Item $notice (Join-Path $licenses.FullName "dotnet-$name")
+              }
+          }
+          Copy-Item docs/enhanced (Join-Path $desktop 'docs') -Recurse
+          @(
+              'RHI Enhanced portable Windows desktop'
+              "Source revision $env:GITHUB_SHA"
+              'Extract this entire ZIP to a writable folder and double-click RHI.exe.'
+              'On first launch, select local data storage to keep this portable copy separate.'
+              'See docs/user-guide.md for the two Enhanced groups under Experimental.'
+          ) | Set-Content (Join-Path $desktop 'START-HERE.txt')
+          $distribution = New-Item -ItemType Directory -Force 'artifacts/enhanced/distribution'
+          $archive = Join-Path $distribution.FullName 'RHI-Enhanced-desktop-win-x64.zip'
+          Compress-Archive -Path (Join-Path $desktop '*') -DestinationPath $archive
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  RHI-Enhanced-desktop-win-x64.zip" | Set-Content (Join-Path $distribution.FullName 'desktop-SHA256SUMS.txt') -Encoding ascii
+
+      - name: Verify the first-run window
+        shell: pwsh
+        run: |
+          $scratch = Join-Path $env:RUNNER_TEMP 'RHI Enhanced startup'
+          Expand-Archive 'artifacts/enhanced/distribution/RHI-Enhanced-desktop-win-x64.zip' $scratch
+          $process = Start-Process (Join-Path $scratch 'RHI.exe') -WorkingDirectory $scratch -PassThru
+          try {
+              $deadline = [DateTime]::UtcNow.AddSeconds(35)
+              do {
+                  Start-Sleep -Milliseconds 500
+                  $process.Refresh()
+                  if ($process.HasExited) { throw "RHI.exe exited during startup with code $($process.ExitCode)." }
+                  $title = $process.MainWindowTitle
+                  if ($process.MainWindowHandle -ne [IntPtr]::Zero -and $title -eq 'RHI Setup') {
+                      Write-Host "Verified the Windows first-run window: $title"
+                      exit 0
+                  }
+              } while ([DateTime]::UtcNow -lt $deadline)
+              throw "RHI.exe did not display the first-run window before timeout. Last window title was '$title'."
+          }
+          finally {
+              if (-not $process.HasExited) { Stop-Process -Id $process.Id }
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        with:
+          name: rhi-enhanced-desktop-win-x64
+          path: artifacts/enhanced/distribution/
+          if-no-files-found: error

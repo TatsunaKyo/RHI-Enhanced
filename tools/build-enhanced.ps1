@@ -39,11 +39,20 @@ try {
             throw 'The WinUI desktop publish requires Windows. Use -Target Companion for a cross-publish.'
         }
         $desktop = Join-Path $OutputDirectory 'desktop-win-x64'
-        foreach ($project in @('RenoDXCommander/RenoDXCommander.csproj', 'RHI.DropHelper/RHI.DropHelper.csproj', 'RHI.Cli/RHI.Cli.csproj')) {
+        Invoke-DotNet -Arguments @(
+            'publish', 'RenoDXCommander/RenoDXCommander.csproj', '-c', 'Release', '-r', 'win-x64',
+            '-p:Platform=x64', '--self-contained', 'true', '-o', $desktop
+        )
+
+        # Keep each companion's publish output out of the desktop runtime directory.
+        foreach ($tool in @('RHI.DropHelper', 'RHI.Cli')) {
+            $toolOutput = Join-Path $OutputDirectory "desktop-tools/$tool"
             Invoke-DotNet -Arguments @(
-                'publish', $project, '-c', 'Release', '-r', 'win-x64',
-                '-p:Platform=x64', '--self-contained', 'false', '-o', $desktop
+                'publish', "$tool/$tool.csproj", '-c', 'Release', '-r', 'win-x64',
+                '-p:Platform=x64', '--self-contained', 'true', '-p:PublishSingleFile=true',
+                '-p:IncludeNativeLibrariesForSelfExtract=true', '-o', $toolOutput
             )
+            Copy-Item (Join-Path $toolOutput "$tool.exe") $desktop
         }
         Copy-Item 'RenoDXCommander/reshade.rdr2.ini' $desktop
         Copy-Item 'LICENSE' $desktop
