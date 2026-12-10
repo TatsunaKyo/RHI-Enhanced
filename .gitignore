@@ -50,3 +50,7 @@ research_notes/
 
 # Visual Studio per-user files
 *.user
+
+# RHI Enhanced project build outputs
+/RHI.Enhanced.*/bin/
+/RHI.Enhanced.*/obj/

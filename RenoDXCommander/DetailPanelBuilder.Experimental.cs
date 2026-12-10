@@ -105,38 +105,28 @@ public partial class DetailPanelBuilder
         body.Children.Add(notice);
 
         // ── Items (hidden by the manifest unless installed here) ──────────────
-        int items = 0;
         if (!FeatureFlags.IsExperimentalHidden(FeatureFlags.ExperimentalUrti) || urtiInstalled)
         {
             body.Children.Add(MakeExtrasSeparator(L("Ray Tracing"), _window.ExperimentalContainer));
             BuildUrtiRow(card, body);
-            items++;
         }
         if (!FeatureFlags.IsExperimentalHidden(FeatureFlags.ExperimentalCrcgi) || crcgiInstalled)
         {
             body.Children.Add(MakeExtrasSeparator(L("Global Illumination"), _window.ExperimentalContainer));
             BuildCrcgiRow(card, body);
-            items++;
         }
         if (!FeatureFlags.IsExperimentalHidden(FeatureFlags.ExperimentalFrameWarp) || frameWarpInstalled)
         {
             body.Children.Add(MakeExtrasSeparator(L("Reprojection"), _window.ExperimentalContainer));
             BuildFrameWarpRow(card, body);
-            items++;
         }
-        if (items == 0)
-            body.Children.Add(new TextBlock
-            {
-                Text = L("Nothing to try here right now."),
-                FontSize = 12,
-                Foreground = UIFactory.Brush(ResourceKeys.TextTertiaryBrush),
-            });
+        BuildUniversalSuperResolution(card, body);
 
         // Tabs / Spotlight: the same rows as list cards under the notice
         if (Layout.IsTabs) Layout.ArrangeExperimental(body, notice);
 
         Layout.SummaryChanged();
-        CrashReporter.Log($"[BuildExperimentalSection] {sw.ElapsedMilliseconds}ms '{card.GameName}' ({items} item(s))");
+        CrashReporter.Log($"[BuildExperimentalSection] {sw.ElapsedMilliseconds}ms '{card.GameName}' ({body.Children.Count} rows)");
     }
 
     private bool _experimentalRebuildPending;

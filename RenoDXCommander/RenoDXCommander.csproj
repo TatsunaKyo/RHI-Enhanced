@@ -216,6 +216,10 @@
   </Target>
 
   <ItemGroup>
+    <ProjectReference Include="..\RHI.Enhanced.Core\RHI.Enhanced.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
     <PackageReference Include="HtmlAgilityPack" Version="1.11.71" />

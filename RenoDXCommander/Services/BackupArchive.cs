@@ -41,6 +41,7 @@ public static class BackupArchive
     {
         "inis",
         "ReLimiter_Presets",
+        "EnhancedSettings",
         "Custom",
         @"optiscaler\saved-inis",
         "optiscaler-custom",
@@ -57,7 +58,7 @@ public static class BackupArchive
     public static readonly string[] GameConfigNames =
     {
         "reshade.ini", "ReShade2.ini", "relimiter.ini", "DisplayCommander.ini", "OptiScaler.ini",
-        @"OptiScaler\OptiScaler.ini", "HSF.ini", "dxvk.conf",
+        @"OptiScaler\OptiScaler.ini", "HSF.ini", "dxvk.conf", "AeonSR.ini",
     };
 
     public const long MaxConfigFileBytes = 1024 * 1024;

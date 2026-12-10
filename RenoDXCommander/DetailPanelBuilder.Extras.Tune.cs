@@ -4,6 +4,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using RenoDXCommander.Enhanced;
 using RenoDXCommander.Models;
 using RenoDXCommander.Services;
 using static RenoDXCommander.Services.Localization;
@@ -21,6 +22,7 @@ namespace RenoDXCommander;
 /// <summary>Ids of the Extras a Tune preset can install. Stored in user settings: never rename.</summary>
 internal static class TuneExtraIds
 {
+    public const string AeonSr       = "AeonSR";
     public const string AsiLoader    = "AsiLoader";
     public const string Hsf          = "HSF";
     public const string RtxEncore    = "RtxEncore";
@@ -34,7 +36,7 @@ internal static class TuneExtraIds
 
     public static readonly IReadOnlyList<string> All = new[]
     {
-        AsiLoader, Hsf, RtxEncore, DlssEnabler, UniversalMfg, MfgUnlock, Dlssg2030, BfiPresenter, Dxvk, DgVoodoo,
+        AsiLoader, Hsf, RtxEncore, DlssEnabler, UniversalMfg, MfgUnlock, Dlssg2030, BfiPresenter, Dxvk, DgVoodoo, AeonSr,
     };
 }
 
@@ -47,6 +49,7 @@ public partial class DetailPanelBuilder
 
     internal static string TuneExtraLabel(string id) => id switch
     {
+        TuneExtraIds.AeonSr       => N("Universal Super Resolution"),
         TuneExtraIds.AsiLoader    => "Ultimate ASI Loader",
         TuneExtraIds.Hsf          => "HSF",
         TuneExtraIds.RtxEncore    => "RTX Encore",
@@ -94,6 +97,19 @@ public partial class DetailPanelBuilder
 
         switch (id)
         {
+            case TuneExtraIds.AeonSr:
+            {
+                if (card.IsDxvkBlacklisted || card.IsVacProtected)
+                    return L("RHI detected anti-cheat protection. Experimental installation is blocked.");
+                if (!card.IsRsInstalled || card.UseNormalReShade)
+                    return L("Install matching ReShade with add-on support beside the game executable or select RHI's Vulkan layer.");
+                var preference = _window.ViewModel.ReadEnhancedReconstructionPreference(card);
+                if (preference.PreferNative)
+                    return L("This game prefers native reconstruction.");
+                if (preference.OfflineExecutable == null)
+                    return L("Confirm this game is unprotected and will be played offline.");
+                return null;
+            }
             case TuneExtraIds.AsiLoader:
                 return null;
             case TuneExtraIds.Hsf:
@@ -149,6 +165,10 @@ public partial class DetailPanelBuilder
         if (string.IsNullOrEmpty(installPath)) return false;
         switch (id)
         {
+            case TuneExtraIds.AeonSr:
+                return EnhancedKnownFolder(card) is { } folder &&
+                    new AeonInstallation(folder).GetStatus() is
+                    InstallationStatus.Installed or InstallationStatus.Suspended;
             case TuneExtraIds.AsiLoader:
                 return _auxInstallService.FindRecord(gn, installPath, UltimateAsiLoaderService.AddonType) != null;
             case TuneExtraIds.Hsf:
@@ -365,6 +385,10 @@ public partial class DetailPanelBuilder
 
         switch (id)
         {
+            case TuneExtraIds.AeonSr:
+                await vm.ApplyEnhancedReconstructionAsync(card, vm.ReadEnhancedReconstructionPreference(card).Settings, tune: true);
+                RequestExperimentalRebuild(card);
+                return null;
             case TuneExtraIds.AsiLoader:
             {
                 var name = Name();
@@ -483,6 +507,17 @@ public partial class DetailPanelBuilder
         {
             switch (id)
             {
+                case TuneExtraIds.AeonSr:
+                {
+                    var game = await vm.InspectEnhancedGameAsync(card);
+                    await Task.Run(() =>
+                    {
+                        GameSafety.RequireClosed(game.Executable);
+                        game.Installer.Rollback(onlyIfInstalledByTune: true);
+                    });
+                    RequestExperimentalRebuild(card);
+                    break;
+                }
                 case TuneExtraIds.AsiLoader:
                     UninstallUalCore(card, _auxInstallService.FindRecord(gn, installPath, UltimateAsiLoaderService.AddonType)?.InstalledAs);
                     break;
