@@ -1,0 +1,42 @@
+{
+  "gameName": "Replace with the full game name",
+  "executable": "C:\\Games\\Example\\Game.exe",
+  "gameRoot": "C:\\Games\\Example",
+  "api": "DirectX11",
+  "offlineUnprotected": false,
+  "reShadeWithAddons": false,
+  "nativeReconstruction": false,
+  "nativeDlssFrameGeneration": false,
+  "reconstruction": {
+    "algorithm": "Fsr",
+    "quality": "Native",
+    "preset": "Default",
+    "sharpness": 0.25,
+    "jitter": true,
+    "keepInterface": true,
+    "useGameRenderScale": false,
+    "neuralRendering": false
+  },
+  "display": {
+    "refreshHz": 154,
+    "vrr": false,
+    "vrrMinimum": null,
+    "vrrMaximum": null
+  },
+  "frame": {
+    "profile": "Balanced",
+    "generator": "Automatic",
+    "multiplier": 2,
+    "limiter": "Automatic",
+    "limiterStage": "Unknown",
+    "vSync": false,
+    "reflexAutoLimitConfirmed": false,
+    "reprojectionActive": false,
+    "customDisplayedCap": null,
+    "activeGenerators": [],
+    "activeLimiters": [],
+    "externalSettingsConfirmed": false,
+    "aeonLowLatency": true
+  },
+  "measurements": {}
+}

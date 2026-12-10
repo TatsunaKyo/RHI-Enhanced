@@ -54,3 +54,4 @@ research_notes/
 # RHI Enhanced project build outputs
 /RHI.Enhanced.*/bin/
 /RHI.Enhanced.*/obj/
+/artifacts/enhanced/

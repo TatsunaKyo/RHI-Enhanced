@@ -10,6 +10,10 @@ RHI finds your games on eight storefronts, then installs, updates and removes th
 
 > **Single-player only.** ReShade with addon support, OptiScaler, frame generation mods and DLSS/Streamline changes can trigger anti-cheat in online games. Uninstall them before playing multiplayer.
 
+## RHI Enhanced experimental
+
+This fork adds AeonSR reconstruction and frame-management tools under **Experimental**. The portable Windows companion offers the same installation, pacing and benchmark tools from a terminal. See [RHI Enhanced](docs/enhanced/README.md) for build instructions, support and validation status.
+
 ## Why RHI
 
 - **HDR in a minute.** Pick a game and click Install on its HDR mod. RHI finds the right RenoDX or Luma mod, installs ReShade first under the right name and keeps both updated.
