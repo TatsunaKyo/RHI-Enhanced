@@ -1,6 +1,6 @@
 // MainWindow.Events.Components.Hdr.cs — RTX HDR and Auto HDR config dialog handlers.
-// Both are slider dialogs built with CogDialog in Apply / Cancel mode: values are only
-// written (NVIDIA profile / registry) when the user clicks Apply.
+// Both write each change as it's made (sliders when let go): RTX HDR to the NVIDIA
+// profile, Auto HDR to the Windows registry.
 
 using System;
 using System.IO;
@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using RenoDXCommander.Models;
 using RenoDXCommander.Services;
@@ -57,6 +58,20 @@ public sealed partial class MainWindow
         return panel;
     }
 
+    /// <summary>
+    /// Calls <paramref name="commit"/> when a slider is let go (not every step while dragging);
+    /// keyboard, controller and preset-button changes come in single steps and commit at once.
+    /// The caller skips values it has already written.
+    /// </summary>
+    private static void HdrCogCommitOnRelease(Slider slider, Action commit)
+    {
+        bool dragging = false;
+        slider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((s, ev) => dragging = true), true);
+        slider.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((s, ev) => { dragging = false; commit(); }), true);
+        slider.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler((s, ev) => { dragging = false; commit(); }), true);
+        slider.ValueChanged += (s, ev) => { if (!dragging) commit(); };
+    }
+
     private static string HdrCogSigned(int val) => $"{(val > 0 ? "+" : "")}{val}";
 
     internal async void RtxHdrConfigButton_Click(object sender, RoutedEventArgs e)
@@ -87,8 +102,37 @@ public sealed partial class MainWindow
             if (peakBrightnessDisplay < 400) peakBrightnessDisplay = 510; // fallback default
 
             var cog = new CogDialog("RTX HDR", Content.XamlRoot);
-            cog.UseApplyButton();
-            cog.AddIntro(L("These settings are written to the game's NVIDIA driver profile when you click Apply."));
+            cog.AddIntro(L("Changes are written to the game's NVIDIA driver profile as you make them (sliders when you let go)."));
+
+            // Writes run one at a time off the UI thread (NVAPI profile writes are kernel-mode calls).
+            Task writeChain = Task.CompletedTask;
+            void QueueWrite(string logName, Func<bool> write, string errorText)
+            {
+                writeChain = writeChain.ContinueWith(_ =>
+                {
+                    bool ok;
+                    try { ok = write(); }
+                    catch (Exception ex)
+                    {
+                        CrashReporter.Log($"[RtxHdrConfigButton_Click] {logName} write threw — {ex.Message}");
+                        ok = false;
+                    }
+                    CrashReporter.Log($"[RtxHdrConfigButton_Click] {logName} for '{card.GameName}' written={ok}");
+                    if (!ok) DispatcherQueue?.TryEnqueue(() => cog.SetError(errorText));
+                }, TaskScheduler.Default);
+            }
+
+            void LiveSlider(Slider slider, Func<uint> stored, Func<uint, bool> write, string logName)
+            {
+                uint last = stored();
+                HdrCogCommitOnRelease(slider, () =>
+                {
+                    var v = stored();
+                    if (v == last) return;
+                    last = v;
+                    QueueWrite(logName, () => write(v), L("A setting wasn't written. See the log for details."));
+                });
+            }
 
             cog.AddSection(L("Picture"));
 
@@ -233,6 +277,15 @@ public sealed partial class MainWindow
             cog.AddRow(L("Saturation"), CogDialog.Inline(satSlider, satValue),
                 L("-25 gives neutral saturation. Higher values make colours more vivid, lower values more muted."));
 
+            LiveSlider(nitsSlider, () => (uint)nitsSlider.Value,
+                v => dlssPresetService.SetRtxHdrPeakBrightness(card.GameName, card.InstallPath, v), "PeakNits");
+            LiveSlider(contrastSlider, () => (uint)(100 + (int)contrastSlider.Value),
+                v => dlssPresetService.SetRtxHdrContrast(card.GameName, card.InstallPath, v), "Contrast");
+            LiveSlider(mgSlider, () => (uint)mgSlider.Value,
+                v => dlssPresetService.SetRtxHdrMiddleGrey(card.GameName, card.InstallPath, v), "MidGrey");
+            LiveSlider(satSlider, () => (uint)(100 + (int)satSlider.Value),
+                v => dlssPresetService.SetRtxHdrSaturation(card.GameName, card.InstallPath, v), "Saturation");
+
             // ── Debanding ─────────────────────────────────────────────────────────
             var debandingOptions = new (string name, uint value)[]
             {
@@ -246,12 +299,21 @@ public sealed partial class MainWindow
             int selectedDbIndex = 0;
             for (int i = 0; i < debandingOptions.Length; i++)
                 if (currentDebanding == (int)debandingOptions[i].value) selectedDbIndex = i;
-            var debandingCombo = CogDialog.MakeCombo(debandingOptions.Select(o => o.name).ToList(), selectedDbIndex, isAdmin);
-            debandingCombo.Opacity = isAdmin ? 1.0 : CogDialog.DisabledOpacity;
+            var debandingCombo = CogDialog.MakeCombo(debandingOptions.Select(o => o.name).ToList(), selectedDbIndex, true);
             cog.AddRow(L("Debanding"), debandingCombo,
-                L("Smooths colour banding in gradients. The Indicator options add an on-screen indicator, useful for testing."));
+                L("Smooths colour banding in gradients. The Indicator options add an on-screen indicator, useful for testing. "
+                + "This setting also turns RTX HDR on in the driver itself, so it works without the NVIDIA App."));
             if (!isAdmin)
-                cog.Body.Children.Add(HdrCogControlText(L("Requires admin mode to change."), ResourceKeys.AccentAmberBrush));
+                cog.Body.Children.Add(HdrCogControlText(L("Without Admin Mode, Windows asks for admin rights when this is written."), ResourceKeys.AccentAmberBrush));
+            uint lastDebanding = (uint)currentDebanding;
+            debandingCombo.SelectionChanged += (s, ev) =>
+            {
+                var v = debandingOptions[Math.Max(0, debandingCombo.SelectedIndex)].value;
+                if (v == lastDebanding) return; // written (maybe with UAC) only when it changes
+                lastDebanding = v;
+                QueueWrite($"Debanding 0x{v:X2}", () => dlssPresetService.SetRtxHdrDriverFlags(card.GameName, card.InstallPath, v),
+                    L("RTX HDR: debanding wasn't saved (admin rights were refused or the write failed). See the log for details."));
+            };
 
             // ── Default preset buttons ────────────────────────────────────────────
             var defaultsPath = RhiPaths.Combine("rtx_hdr_defaults.json");
@@ -260,7 +322,7 @@ public sealed partial class MainWindow
             bool hasDefaults = File.Exists(defaultsPath);
 
             cog.AddSection(L("Defaults"));
-            cog.AddNote(L("Save as Default stores these values as your RTX HDR preset. Set Default loads that preset into the sliders; click Apply to write it."));
+            cog.AddNote(L("Save as Default stores these values as your RTX HDR preset. Set Default loads that preset and writes it."));
 
             var saveDefaultBtn = CogDialog.StyledButton(L("Save as Default"), CogButtonKind.Secondary);
             ToolTipService.SetToolTip(saveDefaultBtn, L("Save current slider values as your default RTX HDR preset"));
@@ -319,7 +381,7 @@ public sealed partial class MainWindow
                         }
                     }
                     UpdateMiddleGreyReadout();
-                    cog.SetStatus(L("Default preset loaded. Click Apply to write it."));
+                    cog.SetStatus(L("Default preset loaded and written."));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
                                               or InvalidOperationException or FormatException)
@@ -332,27 +394,7 @@ public sealed partial class MainWindow
             cog.AddButtons(saveDefaultBtn, setDefaultBtn);
 
             // ── Dialog ────────────────────────────────────────────────────────────
-            var result = await cog.ShowAsync();
-            if (result != ContentDialogResult.Primary) return;
-
-            // Write all values on a background thread — NVAPI profile writes are kernel-mode calls
-            var peakNits = (uint)nitsSlider.Value;
-            var contrastStored = (uint)(100 + (int)contrastSlider.Value);
-            var satStored = (uint)(100 + (int)satSlider.Value);
-            var middleGrey = (uint)mgSlider.Value;
-            var debanding = debandingOptions[Math.Max(0, debandingCombo.SelectedIndex)].value;
-
-            _ = Task.Run(() =>
-            {
-                dlssPresetService.SetRtxHdrPeakBrightness(card.GameName, card.InstallPath, peakNits);
-                dlssPresetService.SetRtxHdrContrast(card.GameName, card.InstallPath, contrastStored);
-                dlssPresetService.SetRtxHdrSaturation(card.GameName, card.InstallPath, satStored);
-                dlssPresetService.SetRtxHdrMiddleGrey(card.GameName, card.InstallPath, middleGrey);
-                dlssPresetService.SetRtxHdrDebanding(card.GameName, card.InstallPath, debanding);
-                CrashReporter.Log($"[RtxHdrConfigButton_Click] Applied RTX HDR settings for '{card.GameName}': PeakNits={peakNits}, Contrast={contrastStored}, Sat={satStored}, MidGrey={middleGrey}, Deband=0x{debanding:X2}");
-            });
-            card.ActionMessage = "✅ " + L("RTX HDR settings applied.");
-            card.FadeMessage(m => card.ActionMessage = m, card.ActionMessage);
+            await cog.ShowAsync();
         }
         catch (Exception ex)
         {
@@ -390,8 +432,7 @@ public sealed partial class MainWindow
             }
 
             var cog = new CogDialog("Auto HDR", Content.XamlRoot);
-            cog.UseApplyButton();
-            cog.AddIntro(L("Windows Auto HDR settings for this game. Changes take effect on the next game launch."));
+            cog.AddIntro(L("Windows Auto HDR settings for this game. Changes are saved as you make them (the slider when you let go) and take effect on the next game launch."));
 
             // ── Brightness / Intensity ────────────────────────────────────────────
             var strengthSlider = new Slider { Minimum = 0, Maximum = 100, StepFrequency = 1, Value = currentStrength };
@@ -423,25 +464,34 @@ public sealed partial class MainWindow
             else
                 cog.AddNote(L("Exe: {0}", exePath));
 
-            var result = await cog.ShowAsync();
-            if (result != ContentDialogResult.Primary) return;
-
-            int newStrength = (int)strengthSlider.Value;
-            card.AutoHdrStrength = newStrength;
-            gameNameService.AutoHdrStrengths[card.GameName] = newStrength;
-            ViewModel.SaveSettingsPublic();
-
-            if (!string.IsNullOrEmpty(exePath))
+            // Saved and written as it changes; registry writes run one at a time off the UI thread.
+            int lastStrength = currentStrength;
+            Task writeChain = Task.CompletedTask;
+            HdrCogCommitOnRelease(strengthSlider, () =>
             {
-                _ = Task.Run(() =>
+                int newStrength = (int)strengthSlider.Value;
+                if (newStrength == lastStrength) return;
+                lastStrength = newStrength;
+                card.AutoHdrStrength = newStrength;
+                gameNameService.AutoHdrStrengths[card.GameName] = newStrength;
+                ViewModel.SaveSettingsPublic();
+                if (string.IsNullOrEmpty(exePath)) return;
+                writeChain = writeChain.ContinueWith(_ =>
                 {
-                    autoHdrService.Enable(exePath, newStrength);
-                    CrashReporter.Log($"[AutoHdrConfigButton_Click] Applied Auto HDR strength={newStrength} for '{card.GameName}' exe='{exePath}'");
-                });
-            }
+                    try
+                    {
+                        autoHdrService.Enable(exePath, newStrength);
+                        CrashReporter.Log($"[AutoHdrConfigButton_Click] Applied Auto HDR strength={newStrength} for '{card.GameName}' exe='{exePath}'");
+                    }
+                    catch (Exception ex)
+                    {
+                        CrashReporter.Log($"[AutoHdrConfigButton_Click] Write failed — {ex.Message}");
+                        DispatcherQueue?.TryEnqueue(() => cog.SetError(L("A setting wasn't written. See the log for details.")));
+                    }
+                }, TaskScheduler.Default);
+            });
 
-            card.ActionMessage = "✅ " + L("Auto HDR settings applied.");
-            card.FadeMessage(m => card.ActionMessage = m, card.ActionMessage);
+            await cog.ShowAsync();
         }
         catch (Exception ex)
         {

@@ -5,18 +5,31 @@
 
 **A note on supported mods:** From v2.9.6.5, RHI focuses on mods that are actively developed or finished. Mods that are no longer supported by their authors may be retired from RHI over time, so RHI can keep up with the ones that are. (And, as always, the developer reserves the right to be a little fickle.)
 
-## v2.9.6.8 Beta
-
-### New
-- **New language: Russian.** RHI can now be displayed in **Русский** under **Settings › General › Language** (thanks to evstouq). It downloads by itself, so it's in the list without an RHI update.
-- **NVIDIA Background FPS Limit (global & per-game).** Click the new **⚙** cog beside **FPS Limit** in **Settings › Driver Settings** to set NVIDIA's **Background Application Max Frame Rate** globally (Off, presets from 5–60 FPS, or a custom 5–1000 FPS cap), or click the **⚙** cog beside **FPS Limit** in a game's **Driver Settings** section to follow the live global value or set a per-game override.
+## v2.9.6.9 Beta
 
 ### Changes
-- **Redesigned ReShade Addon Picker & Addon Manager.** Both the global Addon Manager and per-game addon picker now use a wider two-column card grid matching the Shader Picker, with a pinned search bar, category filter pills (**All**, **Enabled**, **HDR & Display**, **Shader Toggling (REST)**, **Capture & Screenshots**, **3D, VR & Depth**, **Utilities & Input**, **Custom Addons**), live enabled counts, highlighted active cards, version badges, and a quick **Open Custom Folder** button.
-- **Added ReshadeEffectShaderToggler (REST Enhanced) by Pav-Osmolski** to the managed ReShade addon list (available immediately via the manifest).
-- **RHI takes over ASI Loaders that come bundled with mods.** When a mod ships its own Ultimate ASI Loader (as `winmm.dll`, `version.dll`, `dinput8.dll` and so on), RHI now spots it and manages it like its own install: it shows as installed in **Extras › ASI Loader** and is kept up to date. The mod's copy is kept as a backup, and removing ASI Loader in RHI puts it back (RHI then leaves it alone). Installing ASI Loader over a mod's copy now takes it over the same way, instead of loading a second ASI Loader behind it.
-- **ZeroHook is always kept up to date.** RHI now reads ZeroHook's own update settings: when ZeroHook's **Check for updates on start** and **Install updates automatically** are both on, ZeroHook updates itself; otherwise RHI downloads each new release for you. **Settings › Tools & Maintenance › ZeroHook** shows which one is doing it, so there's no longer a switch to set.
-- **CRCGI supports v3.** Games that have CRCGI get v3 at the next update check. v3 comes in two builds, and RHI picks one for each game: **compute** (faster, through CRCGI's Compute Offload add-on) for 64-bit DirectX 11, 12, Vulkan and DXVK games, and the **pixel shader** build (a plain effect with no add-on) for everything else. You can change it under **Build** in CRCGI's ⚙. v2's CRCGI Injector add-on is removed. The ⚙ no longer has the add-on's Level, the author's presets (no longer in CRCGI's repository) or **Far cascades at half rate**, and **Effect resolution** now offers Full, Half and Quarter, the only values v3 accepts.
+- **Background FPS limit in RHI.Cli and the MCP server.** Scripts and AI agents can now read and set it: per game with `driver-settings "<game>" --bg-fps 30` (`global` to follow the global limit, `off` to turn it off), and for every game with `settings set --global-bg-fps 30`. The MCP tools `rhi_driver_settings` and `rhi_settings_set` take the same options, and `rhi_settings_get` shows the global limit.
+
+### Manifest Updates
+- **CRCGI is back in the Experimental section.** It can be installed on any game again, now as v3.
+
+## v2.9.6.8
+
+### New
+- **Background FPS limit.** NVIDIA's **Background Application Max Frame Rate** caps a game's frame rate while you're in another window, which saves power and keeps the PC cooler. Set it for every game with the **⚙** beside **FPS Limit** in **Settings › Driver Settings** (Off, 5–60 FPS presets or your own value up to 1000), or per game with the **⚙** beside **FPS Limit** in the game's **Driver Settings** section.
+- **New language: Russian.** Pick **Русский** under **Settings › General › Language** (thanks to evstouq). It downloads by itself, so you don't need an RHI update to get it.
+
+### Changes
+- **RTX HDR works without the NVIDIA App.** Turning on **Enable RTX HDR** in the RenoDX ⚙ now switches it on in the NVIDIA driver itself, so you no longer need the NVIDIA App, its overlay or Game Filters. Windows asks for admin rights when you turn it on, unless Admin Mode is on. Games you turned RTX HDR on for earlier pick this up the next time you turn it off and on again.
+- **RTX Video works without the NVIDIA App.** In **Settings › Displays › RTX Video** you can now set RTX Video Super Resolution and RTX Video HDR with only the NVIDIA driver installed, and see whether each one is working on the video you're watching right now. The on-screen RTX VSR / RTX HDR indicators work too; changing them without the NVIDIA App needs admin rights and a graphics driver restart, which RHI offers to do for you. GPU priority and the HDR sliders still need the NVIDIA App.
+- **RTX HDR and Auto HDR settings apply as you change them.** **Configure RTX HDR** and **Configure Auto HDR** no longer have an Apply button. A slider is saved when you let go of it; Debanding and the preset buttons are saved as soon as you click them.
+- **CRCGI v3.** Games with CRCGI get v3 at the next update check. RHI picks the right build for each game: **compute** (faster) for 64-bit DirectX 11, 12, Vulkan and DXVK games, and the **pixel shader** build for everything else. You can switch it under **Build** in CRCGI's ⚙. Settings that v3 no longer has (the add-on's Level, the author's presets, **Far cascades at half rate**) are gone from the ⚙, and **Effect resolution** now offers Full, Half and Quarter.
+- **New look for the ReShade add-on lists.** The Addon Manager and each game's add-on picker now match the Shader Picker: a wider two-column card grid, a search bar that stays at the top, category filters (Enabled, HDR & Display, Capture & Screenshots and more), a count of enabled add-ons, version badges and an **Open Custom Folder** button.
+- **RHI manages ASI Loaders that come with mods.** When a mod brings its own Ultimate ASI Loader (as `winmm.dll`, `version.dll`, `dinput8.dll` and so on), RHI now shows it as installed in **Extras › ASI Loader** and keeps it up to date, instead of loading a second ASI Loader behind it. The mod's copy is kept as a backup, and removing ASI Loader in RHI puts it back.
+- **ZeroHook stays up to date by itself.** If ZeroHook is set to update itself (**Check for updates on start** and **Install updates automatically**), it does; otherwise RHI downloads each new release for you. **Settings › Tools & Maintenance › ZeroHook** shows which one is doing it, so there's no switch to set any more.
+
+### Manifest Updates
+- **Added ReshadeEffectShaderToggler (REST Enhanced) by Pav-Osmolski** to the ReShade add-on list.
 
 ## v2.9.6.7
 
