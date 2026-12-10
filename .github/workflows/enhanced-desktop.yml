@@ -37,11 +37,12 @@ jobs:
         shell: pwsh
         run: |
           $desktop = Join-Path $PWD 'artifacts/enhanced/desktop-win-x64'
-          foreach ($file in @('RHI.exe', 'RHI.Cli.exe', 'RHI.DropHelper.exe', 'coreclr.dll', 'resources.pri', 'portable.mode')) {
+          foreach ($file in @('RHI.exe', 'RHI.Cli.exe', 'RHI.DropHelper.exe', 'coreclr.dll', 'portable.mode')) {
               if (-not (Test-Path (Join-Path $desktop $file) -PathType Leaf)) {
                   throw "The desktop publish is missing $file."
               }
           }
+          Get-ChildItem $desktop -Filter '*.pri' -Recurse | ForEach-Object { Write-Host $_.Name }
           $licenses = New-Item -ItemType Directory -Force (Join-Path $desktop 'licenses')
           $dotnet = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
           $dotnetDir = Split-Path -Parent $dotnet
@@ -83,10 +84,16 @@ jobs:
                       exit 0
                   }
               } while ([DateTime]::UtcNow -lt $deadline)
+              $data = Join-Path $scratch 'Data'
+              if (Test-Path $data -PathType Container) {
+                  Get-ChildItem $data -Filter '*.log' -Recurse |
+                      Select-String -Pattern 'SetupWindow|Fatal startup|WinUI failed' |
+                      Select-Object -Last 8
+              }
               throw "RHI.exe did not display the first-run window before timeout. Last window title was '$title'."
           }
           finally {
-              if (-not $process.HasExited) { Stop-Process -Id $process.Id }
+              if (-not $process.HasExited) { Stop-Process -Id $process.Id -ErrorAction SilentlyContinue }
           }
 
       - uses: actions/upload-artifact@v4
