@@ -7,6 +7,7 @@ on:
       - "RenoDXCommander/**"
       - "RenoDXCommander.Tests/**"
       - "RHI.Cli/**"
+      - "RHI.Enhanced.*/**"
       - "tools/i18n.py"
       - ".github/workflows/ci.yml"
   pull_request:
@@ -15,6 +16,7 @@ on:
       - "RenoDXCommander/**"
       - "RenoDXCommander.Tests/**"
       - "RHI.Cli/**"
+      - "RHI.Enhanced.*/**"
       - "tools/i18n.py"
       - ".github/workflows/ci.yml"
 
@@ -40,6 +42,12 @@ jobs:
 
       - name: Check translations
         run: python tools/i18n.py check
+
+      - name: Run RHI Enhanced tests
+        run: dotnet test RHI.Enhanced.Tests/RHI.Enhanced.Tests.csproj -c Release --verbosity minimal
+
+      - name: Build RHI Enhanced companion
+        run: dotnet build RHI.Enhanced.Tool/RHI.Enhanced.Tool.csproj -c Release -v minimal
 
       - name: Build RHI (x64)
         run: dotnet build RenoDXCommander/RenoDXCommander.csproj -p:Platform=x64 -v minimal

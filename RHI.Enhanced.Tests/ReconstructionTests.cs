@@ -113,6 +113,16 @@ public sealed class ReconstructionTests
         finally { CultureInfo.CurrentCulture = before; }
     }
 
+    [Theory]
+    [InlineData("NVIDIA GeForce RTX 4070 Laptop GPU", RtxGeneration.Rtx40)]
+    [InlineData("NVIDIA RTX PRO 6000 Blackwell", RtxGeneration.Rtx50)]
+    [InlineData("NVIDIA RTX A4000", RtxGeneration.Rtx30)]
+    [InlineData("NVIDIA Quadro RTX 4000", RtxGeneration.Rtx20)]
+    [InlineData("NVIDIA GeForce GTX 1080 Ti", RtxGeneration.Unknown)]
+    [InlineData("AMD Radeon RX 9070 XT", RtxGeneration.Unknown)]
+    public void ClassifiesDirectlyFromTheAdapterName(string name, RtxGeneration generation) =>
+        Assert.Equal(generation, WindowsGraphics.NvidiaGeneration(name));
+
     [Fact]
     public void PeAndProtectionDetectionRejectUnknownInput()
     {
@@ -224,11 +234,57 @@ public sealed class AeonInstallationTests
         Assert.Throws<InvalidDataException>(() => AeonRelease.Verify(archive));
     }
 
-    private static MemoryStream FakeArchive(string? omit = null)
+    [Fact]
+    public void X86InstallsOnlyItsAddonAndLeavesPreexistingDirectories()
+    {
+        using var root = new TestFolder();
+        string licenses = Path.Combine(root.Path, "Licenses");
+        Directory.CreateDirectory(licenses);
+        var install = new AeonInstallation(root.Path);
+        using var zip = FakeArchive(architecture: ExecutableArchitecture.X86);
+        install.InstallVerified(zip, ExecutableArchitecture.X86, new());
+        Assert.True(File.Exists(Path.Combine(root.Path, "AeonSR.addon32")));
+        Assert.False(File.Exists(Path.Combine(root.Path, "AeonSR.addon64")));
+        Assert.True(File.Exists(Path.Combine(root.Path, "AeonSRHost.exe")));
+        install.Rollback();
+        Assert.True(Directory.Exists(licenses));
+        Assert.False(Directory.Exists(Path.Combine(root.Path, "runtime")));
+    }
+
+    [Fact]
+    public void InterruptedReceiptCanResumeWithTheSameConfiguration()
+    {
+        using var root = new TestFolder();
+        using var staging = new TestFolder();
+        using var zip = FakeArchive();
+        var paths = AeonRelease.Extract(zip, staging.Path, ExecutableArchitecture.X64);
+        var settings = new ReconstructionSettings(Algorithm: ReconstructionAlgorithm.XeSs);
+        string initial = AeonConfig.WriteReconstruction(null, settings, true);
+        var configHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(initial)));
+        var receipt = new AeonReceipt(AeonRelease.Version, ExecutableArchitecture.X64, paths, null, configHash);
+        string privateDir = Path.Combine(root.Path, ".rhi-enhanced");
+        Directory.CreateDirectory(privateDir);
+        File.WriteAllText(Path.Combine(privateDir, "aeonsr.json"), JsonSerializer.Serialize(receipt));
+        File.Copy(Path.Combine(staging.Path, "AeonSR.addonfx"), Path.Combine(root.Path, "AeonSR.addonfx"));
+
+        var install = new AeonInstallation(root.Path);
+        Assert.Equal(InstallationStatus.RecoveryRequired, install.GetStatus());
+        zip.Position = 0;
+        Assert.Throws<InvalidOperationException>(() => install.InstallVerified(zip, ExecutableArchitecture.X64, new()));
+        Assert.False(File.Exists(Path.Combine(root.Path, "AeonSR.addon64")));
+        zip.Position = 0;
+        install.InstallVerified(zip, ExecutableArchitecture.X64, settings);
+        Assert.Equal(InstallationStatus.Installed, install.GetStatus());
+        Assert.Equal("2", AeonConfig.ReadValue(install.ReadConfig(), "Upscaler"));
+        install.Rollback();
+        Assert.Equal(InstallationStatus.Absent, install.GetStatus());
+    }
+
+    private static MemoryStream FakeArchive(string? omit = null, ExecutableArchitecture architecture = ExecutableArchitecture.X64)
     {
         var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
-            foreach (var file in AeonRelease.PathsFor(ExecutableArchitecture.X64).Where(f => f != omit))
+            foreach (var file in AeonRelease.PathsFor(architecture).Where(f => f != omit))
             {
                 using var writer = new StreamWriter(zip.CreateEntry(file).Open());
                 writer.Write(file);

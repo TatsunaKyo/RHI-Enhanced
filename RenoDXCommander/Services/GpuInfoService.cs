@@ -4,7 +4,7 @@
 // or works on its own (RTX 50 and newer). The name parsing is pure (GpuFamily.FromName) and tested.
 
 using System.Management;
-using System.Text.RegularExpressions;
+using RenoDXCommander.Enhanced;
 
 namespace RenoDXCommander.Services;
 
@@ -45,38 +45,16 @@ public static class GpuInfoService
     /// </summary>
     public static bool QueryFailed => _queryFailed;
 
-    // Desktop and laptop GeForce: "RTX 4070", "RTX 4070 Laptop GPU", "RTX 5090 D", "RTX 3050 Ti"
-    private static readonly Regex GeForceNumber = new(@"\bRTX\s*(\d{2})(\d{2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-    /// <summary>
-    /// The generation for a card name from Windows. Workstation names say their architecture
-    /// ("RTX 6000 Ada Generation", "RTX PRO 6000 Blackwell", "RTX A4000" = Ampere, "Quadro RTX 5000" /
-    /// "TITAN RTX" = Turing), GeForce names their series number.
-    /// </summary>
-    public static GpuFamily FromName(string? name)
+    /// <summary>The RTX generation for a display-adapter name reported by Windows.</summary>
+    public static GpuFamily FromName(string? name) => WindowsGraphics.NvidiaGeneration(name) switch
     {
-        if (string.IsNullOrWhiteSpace(name)) return GpuFamily.NotRtx;
-        var n = name.Trim();
-        bool Has(string s) => n.Contains(s, StringComparison.OrdinalIgnoreCase);
-
-        if (!Has("RTX")) return GpuFamily.NotRtx;              // GTX, MX, older Quadro, other brands
-        if (Has("Blackwell")) return GpuFamily.Rtx50;
-        if (Has(" Ada")) return GpuFamily.Rtx40;               // "RTX 2000 Ada Generation"
-        if (Regex.IsMatch(n, @"\bRTX\s*A\d{3,4}\b", RegexOptions.IgnoreCase)) return GpuFamily.Rtx30; // Ampere workstation
-        if (Has("Quadro RTX") || Has("TITAN RTX")) return GpuFamily.Rtx20;
-
-        var m = GeForceNumber.Match(n);
-        if (!m.Success) return GpuFamily.NotRtx;
-        return int.Parse(m.Groups[1].Value) switch
-        {
-            20 => GpuFamily.Rtx20,
-            30 => GpuFamily.Rtx30,
-            40 => GpuFamily.Rtx40,
-            50 => GpuFamily.Rtx50,
-            > 50 and < 100 => GpuFamily.Newer,
-            _ => GpuFamily.NotRtx,
-        };
-    }
+        RtxGeneration.Rtx20 => GpuFamily.Rtx20,
+        RtxGeneration.Rtx30 => GpuFamily.Rtx30,
+        RtxGeneration.Rtx40 => GpuFamily.Rtx40,
+        RtxGeneration.Rtx50 => GpuFamily.Rtx50,
+        RtxGeneration.Newer => GpuFamily.Newer,
+        _ => GpuFamily.NotRtx,
+    };
 
     public static string FamilyLabel(GpuFamily f) => f switch
     {

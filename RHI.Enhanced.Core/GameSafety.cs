@@ -52,7 +52,8 @@ public static class GameSafety
             if (key.Equals("AddonPath", StringComparison.OrdinalIgnoreCase) && value is not ("" or "." or @".\" or "./"))
                 return false;
             if (key.Equals("DisabledAddons", StringComparison.OrdinalIgnoreCase) &&
-                value.Contains("AeonSR", StringComparison.OrdinalIgnoreCase))
+                (value.Contains("AeonSR", StringComparison.OrdinalIgnoreCase) ||
+                 value.Contains("Aeon SR", StringComparison.OrdinalIgnoreCase)))
                 return false;
         }
         return true;

@@ -121,6 +121,7 @@ public partial class DetailPanelBuilder
             BuildFrameWarpRow(card, body);
         }
         BuildUniversalSuperResolution(card, body);
+        BuildIntelligentFrameManagement(card, body);
 
         // Tabs / Spotlight: the same rows as list cards under the notice
         if (Layout.IsTabs) Layout.ArrangeExperimental(body, notice);

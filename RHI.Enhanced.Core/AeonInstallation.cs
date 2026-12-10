@@ -10,7 +10,7 @@ internal sealed record OwnedAsset(string Path, string Hash);
 internal sealed record AeonReceipt(
     string Version, ExecutableArchitecture Architecture, OwnedAsset[] Files,
     byte[]? OriginalConfig, string InitialConfigHash, bool Complete = false, bool Removing = false,
-    bool InstalledByTune = false);
+    bool InstalledByTune = false, string[]? CreatedDirectories = null);
 
 public sealed class AeonInstallation
 {
@@ -40,7 +40,7 @@ public sealed class AeonInstallation
 
         bool enabled = File.Exists(GamePath(AeonRelease.Addon(receipt.Architecture)));
         bool suspended = File.Exists(StatePath(SuspendedAddon));
-        if (enabled == suspended || receipt.Files.Any(file =>
+        if (enabled == suspended || !File.Exists(GamePath(AeonConfig.FileName)) || receipt.Files.Any(file =>
             file.Path != AeonRelease.Addon(receipt.Architecture) && !File.Exists(GamePath(file.Path))))
             return InstallationStatus.RecoveryRequired;
         return enabled ? InstallationStatus.Installed : InstallationStatus.Suspended;
@@ -95,8 +95,11 @@ public sealed class AeonInstallation
                     throw new IOException("An unmanaged suspended add-on is present.");
 
                 var original = existingConfig == null ? null : File.ReadAllBytes(configPath);
+                var createdDirectories = files.Select(f => Path.GetDirectoryName(f.Path))
+                    .OfType<string>().Where(d => d.Length > 0).Distinct()
+                    .Where(d => !Directory.Exists(GamePath(d))).ToArray();
                 receipt = new(AeonRelease.Version, architecture, files, original, Hash(configuration),
-                    InstalledByTune: installedByTune);
+                    InstalledByTune: installedByTune, CreatedDirectories: createdDirectories);
                 SaveReceipt(receipt);
             }
             else
@@ -159,7 +162,7 @@ public sealed class AeonInstallation
         string addon = GamePath(AeonRelease.Addon(receipt.Architecture));
         string suspended = StatePath(SuspendedAddon);
         if (!suspend && (capabilities == null || capabilities.Protected || !capabilities.OfflineConfirmed
-            || !capabilities.AddonReShade || !capabilities.Hardware.X64Windows
+            || !capabilities.AddonReShade || !capabilities.Hardware.X64Windows || capabilities.Hardware.Direct3D12 == false
             || capabilities.ConflictingPresentation || capabilities.Architecture != receipt.Architecture
             || capabilities.Api == GraphicsApi.Unknown))
             throw new InvalidOperationException("The current game is ineligible for restoring the AeonSR add-on.");
@@ -190,6 +193,12 @@ public sealed class AeonInstallation
 
         if (receipt.OriginalConfig == null) File.Delete(configPath);
         else WriteAtomically(configPath, receipt.OriginalConfig);
+        foreach (var directory in receipt.CreatedDirectories ?? [])
+        {
+            var full = GamePath(directory);
+            if (Directory.Exists(full) && !Directory.EnumerateFileSystemEntries(full).Any())
+                Directory.Delete(full);
+        }
         ClearStaging(StatePath("staging"));
         File.Delete(StatePath(ReceiptFile));
     }
@@ -222,8 +231,9 @@ public sealed class AeonInstallation
             throw new InvalidDataException("AeonSR receipt is too large.");
         var receipt = JsonSerializer.Deserialize<AeonReceipt>(stream)
             ?? throw new InvalidDataException("Invalid AeonSR receipt.");
-        if (receipt.Architecture is not (ExecutableArchitecture.X86 or ExecutableArchitecture.X64) ||
-            receipt.Files == null || !receipt.Files.Select(f => f.Path).SequenceEqual(AeonRelease.PathsFor(receipt.Architecture)))
+        if (receipt.Version != AeonRelease.Version || receipt.Architecture is not (ExecutableArchitecture.X86 or ExecutableArchitecture.X64) ||
+            receipt.Files == null || !receipt.Files.Select(f => f.Path).SequenceEqual(AeonRelease.PathsFor(receipt.Architecture)) ||
+            receipt.CreatedDirectories?.Any(d => d is not ("Licenses" or "ngxshim" or "runtime")) == true)
             throw new InvalidDataException("Unexpected file paths in the AeonSR receipt.");
         return receipt;
     }
