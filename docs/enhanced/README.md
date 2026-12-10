@@ -12,4 +12,4 @@ RHI Enhanced adds two per-game groups to RHI's **Experimental** section. Univers
 | [Reference audit](references.md) | Upstream snapshots, known issues and licenses |
 | [Changelog](changelog.md) | Experimental release scope |
 
-The source base is RHI commit **011c6b68be6a68450efef82b5080c47a230ec5a9**, with upstream desktop version 2.9.6.7. The companion was cross-published for x64 Windows. The desktop source passed a compiler-only WinUI reference check. Building and running the regular WinUI desktop app requires Windows tooling. Game and GPU validation is pending.
+The fork includes RHI 2.9.6.8 and upstream changes through **9bd0215b6b1255148d1bc498a7397e29ceeeb59f**. On x64 Windows, extract the desktop ZIP and open **RHI.exe**. The Windows build workflow compiles the desktop app and verifies its setup window. Game and GPU validation is pending. [GitHub downloads](https://github.com/TatsunaKyo/RHI-Enhanced/releases)

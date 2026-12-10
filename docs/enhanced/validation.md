@@ -7,7 +7,7 @@
 - The 37 Enhanced tests pass with .NET SDK 10.0.405. They cover capability selection, executable and GPU classification, settings serialization, dependency failure, file ownership, interrupted deployment, rollback, protection checks, timing profiles, Reflex precedence and benchmark parsing.
 - The C# desktop sources compiled against the WinUI and Windows SDK references using temporary stand-ins for XAML-generated names. This checked the C# bindings and method calls. The generated stand-ins are excluded from the build and distribution.
 - A file-system smoke test used the actual SHA-256-verified AeonSR ZIP. It verified the x86 and x64 add-on PEs and host bitness, applied a 74 FPS base cap, suspended, restored and rolled back each deployment while restoring the exact original INI. No GPU runtime or game was started.
-- The self-contained x64 Windows companion was cross-published from Linux. It requires Windows for game operations. Windows execution and GPU behavior are pending.
+- The self-contained x64 Windows companion was cross-published from Linux. The first self-contained desktop package was built on Windows, passed 37 Enhanced tests, and opened RHI Setup after extraction. The desktop workflow runs this startup check again for the merged upstream source. GPU and game rendering are pending. [First Windows build and startup check](https://github.com/TatsunaKyo/RHI-Enhanced/actions/runs/48505692021)
 
 ## Windows verification
 

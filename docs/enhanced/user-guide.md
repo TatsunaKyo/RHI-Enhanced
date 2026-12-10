@@ -2,7 +2,7 @@
 
 ## RHI desktop
 
-1. Build the Windows desktop version using [Build](build.md). Launch it from a separate portable folder so RHI keeps a separate data directory.
+1. Extract the Windows x64 desktop ZIP to a writable folder and open **RHI.exe**. Select local data storage in RHI Setup to keep the portable copy's data beside it. [GitHub downloads](https://github.com/TatsunaKyo/RHI-Enhanced/releases)
 2. Select a game that can be played offline and has no anti-cheat protection. Set its real executable and rendering API in Game Settings if RHI guessed incorrectly.
 3. Install or select RHI's ReShade channel with add-on support. The supported layout uses the game executable's folder for add-ons. If the game uses Vulkan, configure RHI's Vulkan ReShade layer first.
 4. Open **Experimental → Universal Super Resolution → Configure**. If the game has a native integration, try its game menu first. Select **AeonSR** to try captured-frame reconstruction. Set the algorithm, quality and any advanced options, then confirm the game's protection and offline status.

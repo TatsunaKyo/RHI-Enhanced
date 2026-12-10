@@ -12,7 +12,9 @@ RHI finds your games on eight storefronts, then installs, updates and removes th
 
 ## RHI Enhanced experimental
 
-This fork adds AeonSR reconstruction and frame-management tools under **Experimental**. The portable Windows companion offers the same installation, pacing and benchmark tools from a terminal. See [RHI Enhanced](docs/enhanced/README.md) for build instructions, support and validation status.
+Download the **Windows x64 desktop ZIP**, extract the entire archive and open **RHI.exe**. The desktop app adds AeonSR reconstruction and frame-management tools under **Experimental**. [GitHub downloads](https://github.com/TatsunaKyo/RHI-Enhanced/releases)
+
+The command-line companion runs installation, pacing and benchmark commands from a terminal. See [RHI Enhanced](docs/enhanced/README.md) for build instructions, support and validation status.
 
 ## Why RHI
 

@@ -26,7 +26,7 @@ dotnet test RHI.Enhanced.Tests/RHI.Enhanced.Tests.csproj -c Release
 .\tools\build-enhanced.ps1 -Target Both
 ~~~
 
-The script publishes the desktop app with the standard RHI settings and helpers into **artifacts/enhanced/desktop-win-x64**. It creates **portable.mode** to keep experimental data beside that copy. Launch **RHI.exe** there after the publish. Install the matching .NET 10 x64 Desktop Runtime for the desktop and DropHelper. Use a Windows account that can write to your RHI folder and the relevant game directory.
+The script publishes the desktop app with the standard RHI settings and helpers into **artifacts/enhanced/desktop-win-x64**. It creates **portable.mode** to keep experimental data beside that copy. Launch **RHI.exe** there after the publish. The desktop package carries its .NET runtime, and its command-line and DropHelper tools are self-contained. Use a Windows account that can write to your RHI folder and the relevant game directory.
 
 The script publishes the self-contained terminal companion to **artifacts/enhanced/companion-win-x64**. To reproduce the companion ZIP, put the release EXE, the repository GPL license, the .NET SDK LICENSE and ThirdPartyNotices files, and these usage docs into a ZIP. The release checksums verify the supplied bytes. Archive timestamps, paths and tooling can affect byte-for-byte reproduction.
 

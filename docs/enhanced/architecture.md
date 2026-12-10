@@ -2,7 +2,7 @@
 
 ## Upstream RHI baseline
 
-The fork starts at RHI main commit 011c6b68be6a68450efef82b5080c47a230ec5a9. The baseline uses WinUI 3 and .NET 10 with a WinUI application, a Windows DropHelper and a named-pipe CLI.
+The fork starts at RHI main commit 011c6b68be6a68450efef82b5080c47a230ec5a9. The desktop package includes RHI 2.9.6.8 and the upstream changes through 9bd0215b6b1255148d1bc498a7397e29ceeeb59f. The baseline uses WinUI 3 and .NET 10 with a WinUI application, a Windows DropHelper and a named-pipe CLI.
 
 | Area | RHI implementation | Extension |
 | --- | --- | --- |
