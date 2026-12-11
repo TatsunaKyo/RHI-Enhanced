@@ -1,0 +1,36 @@
+name: Attach verified desktop package
+
+on:
+  push:
+    branches: [enhanced/desktop-upload-v0.1.1]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  upload:
+    if: github.repository == 'TatsunaKyo/RHI-Enhanced'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: "48677418529"
+      BUILD_SHA: 1380c53babc932f703bb1364dc10d6a3101beaae
+      RELEASE_TAG: v0.1.1-experimental
+    steps:
+      - name: Verify the build and attach its files to the draft
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          gh run view "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion,headSha |
+            jq -e --arg sha "$BUILD_SHA" '.conclusion == "success" and .headSha == $sha'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq .object.sha)" = "$BUILD_SHA"
+          test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = "true"
+
+          asset_dir=$(mktemp -d "$RUNNER_TEMP/rhi-desktop.XXXXXX")
+          gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name rhi-enhanced-desktop-win-x64 --dir "$asset_dir"
+          cd "$asset_dir"
+          sha256sum --strict --check desktop-SHA256SUMS.txt
+          gh release upload "$RELEASE_TAG" RHI-Enhanced-desktop-win-x64.zip desktop-SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
